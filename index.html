@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Gemini Vision</title>
+    <style>
+        body { font-family: sans-serif; max-width: 700px; margin: 30px auto; padding: 20px; background: #f0f0f0; }
+        .container { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        input[type="file"] { margin: 20px 0; }
+        #preview { max-width: 100%; display: none; margin-bottom: 20px; border-radius: 8px; }
+        button { background: #007bff; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 16px; }
+        button:disabled { background: #ccc; }
+        #output { margin-top: 20px; padding: 15px; background: #f9f9f9; border-left: 5px solid #007bff; min-height: 50px; white-space: pre-wrap; }
+        .status { color: #666; font-size: 14px; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Распознавание изображений</h2>
+    
+    <!-- Кнопка выбора файла -->
+    <input type="file" id="imageInput" accept="image/*">
+    
+    <!-- Предпросмотр картинки -->
+    <img id="preview" src="">
+
+    <!-- Кнопка запуска -->
+    <button id="sendBtn">Отправить в Gemini</button>
+    
+    <div id="status" class="status"></div>
+    
+    <h3>Описание:</h3>
+    <div id="output">Результат появится здесь...</div>
+</div>
+
+<script>
+    // ==========================================
+    // 1. ВСТАВЬ СВОЙ КЛЮЧ СЮДА:
+    const GEMINI_KEY = 'AIzaSyBfh8OYKqJ2EEOSVHinRFE855IofTKv92E'; 
+    // ==========================================
+
+    const imageInput = document.getElementById('imageInput');
+    const preview = document.getElementById('preview');
+    const sendBtn = document.getElementById('sendBtn');
+    const output = document.getElementById('output');
+    const status = document.getElementById('status');
+
+    let base64Image = "";
+
+    // Обработка выбора картинки
+    imageInput.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            preview.src = event.target.result;
+            preview.style.display = 'block';
+            // Вырезаем заголовок base64, оставляем только данные
+            base64Image = event.target.result.split(',')[1];
+        };
+        reader.readAsDataURL(file);
+    };
+
+    // Отправка запроса
+    sendBtn.onclick = async () => {
+        if (!base64Image) {
+            alert("Сначала выбери изображение!");
+            return;
+        }
+
+        if (GEMINI_KEY === 'ВАШ_КЛЮЧ_ОТ_ДЖЕМЕНИ') {
+            alert("Ты забыл вставить API ключ в код!");
+            return;
+        }
+
+        sendBtn.disabled = true;
+        status.innerText = "⏳ Думаю...";
+        output.innerText = "";
+
+        // ИСПОЛЬЗУЕМ ТВОЮ МОДЕЛЬ ИЗ КОДА
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`;
+
+        const payload = {
+            contents: [{
+                parts: [
+                    { text: "Что на этом фото? Дай подробное описание на русском языке." },
+                    { inline_data: { mime_type: "image/jpeg", data: base64Image } }
+                ]
+            }]
+        };
+
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+
+            if (data.candidates && data.candidates[0].content) {
+                output.innerText = data.candidates[0].content.parts[0].text;
+            } else {
+                output.innerText = "Ошибка API: " + JSON.stringify(data);
+            }
+        } catch (err) {
+            output.innerText = "Ошибка соединения: " + err.message;
+        } finally {
+            sendBtn.disabled = false;
+            status.innerText = "";
+        }
+    };
+</script>
+
+</body>
+</html>
